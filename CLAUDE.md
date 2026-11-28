@@ -86,9 +86,14 @@ mostly defaults and a handful of settings; a user can still pick any upstream th
   consistency 0.8, compactness 0.4, path over twice the swipe length). with slide on, the cursor walks while the
   circle is drawn, so it's put back to where it was before selecting.
 - **slide on the space bar moves the cursor** for fresh installs: the first-row insert in `AppDB`'s `onOpen`
-  puts `slide_enabled` 1 (see gotchas for why not the column default). with the deadzones on, the slide starts
-  past ~233 px (¾ key + the swipe length); on backspace the same slide selects leftward and deletes the
-  selection on lift-off. short flicks on both keys are untouched.
+  puts `slide_enabled` 1 (see gotchas for why not the column default). Wurstfinger's slide, not upstream's: it
+  latches as soon as the drag is past the touch slop, reaches the flick line (32 px from touch-down) and is mostly
+  sideways, so up and down flicks on space stay flicks and its left/right flicks are gone (a slide does the same).
+  then one character per `SLIDE_STEP_DP` (13 dp, Wurstfinger's 14 pt by physical size) times a gain by finger speed,
+  0.75 at a crawl (≤0.15 dp/ms) to 2.2 at a fling (≥0.9 dp/ms), the remainder carried over (`KeyboardKey.kt`, the
+  `SLIDE_*` constants). upstream's was a ~13 mm dead zone (¾ key + the swipe length) and a per-frame velocity step
+  that threw its remainder away, so slow slides came out short; its sensitivity, acceleration mode and spacebar
+  deadzone settings no longer touch the space bar. on backspace the slide is still upstream's (see below).
 - **flick smoothing**: Behavior → "Flick smoothing", the Savitzky–Golay window, 3–11 odd, default 5 (3 is a
   plain moving average, as in Wurstfinger). every other knob of the reader is hardcoded at Wurstfinger's default.
 - **the panel** (`IMEService.dressPanel`): the IME window is exactly the keyboard's rectangle and

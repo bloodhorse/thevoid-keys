@@ -90,7 +90,6 @@ import com.dessalines.thumbkey.utils.nextWordAfterCursor
 import com.dessalines.thumbkey.utils.performKeyAction
 import com.dessalines.thumbkey.utils.previousWordBeforeCursor
 import com.dessalines.thumbkey.utils.pxToSp
-import com.dessalines.thumbkey.utils.slideCursorDistance
 import com.dessalines.thumbkey.utils.startSelection
 import com.dessalines.thumbkey.utils.swipeDirection
 import com.dessalines.thumbkey.utils.toPx
@@ -107,6 +106,11 @@ import kotlin.time.TimeSource
 
 // magic number found from trial and error
 private const val DRAG_RETURN_THRESHOLD_FACTOR = 0.71f
+private const val SLIDE_STEP_DP = 13f // wurstfinger's 14 pt per character, the same 2.2 mm on his phone
+private const val SLIDE_GAIN_SLOW = 0.75f // a crawl: ~17 dp per character
+private const val SLIDE_GAIN_FAST = 2.2f // a fling: ~6 dp per character
+private const val SLIDE_SPEED_SLOW = 0.15f // dp/ms, at or under it the gain is SLIDE_GAIN_SLOW
+private const val SLIDE_SPEED_FAST = 0.9f // dp/ms, at or over it the gain is SLIDE_GAIN_FAST
 
 private const val SLIDE_HOLD_SLOW_TICK_THRESHOLD = 4 // number of ticks at the slow rate
 private const val SLIDE_HOLD_SLOW_TICK_DELAY_MS = 300L // ms between ticks during slow phase
@@ -224,7 +228,9 @@ fun KeyboardKey(
     var offsetX by remember { mutableFloatStateOf(0f) }
     var offsetY by remember { mutableFloatStateOf(0f) }
     var hasSlideMoveCursorTriggered by remember { mutableStateOf(false) }
-    var timeOfLastAccelerationInput by remember { mutableLongStateOf(0L) }
+    var slideResidual by remember { mutableFloatStateOf(0f) }
+    var slideSpeed by remember { mutableFloatStateOf(0f) }
+    var slideLastMs by remember { mutableLongStateOf(0L) }
     var positions by remember { mutableStateOf(listOf<Offset>()) }
     var maxOffset by remember { mutableStateOf(Offset(0f, 0f)) }
     val trail = remember { Flicklog.Trail() }
@@ -693,6 +699,9 @@ fun KeyboardKey(
                         if (key.slideType == SlideType.MOVE_CURSOR) {
                             cursorAtDown = startSelection(ime).start
                         }
+                        slideResidual = 0f
+                        slideSpeed = 0f
+                        slideLastMs = 0L
                     },
                     onDrag = { change, dragAmount ->
                         change.consume()
@@ -705,22 +714,24 @@ fun KeyboardKey(
                         if (offset.getDistanceSquared() > maxOffset.getDistanceSquared()) maxOffset = offset
                         if (key.slideType == SlideType.NONE) sliceTickStep()
 
-                        // First detection is large enough to preserve swipe actions.
-                        val slideOffsetTrigger = (keySize.dp.toPx() * 0.75) + minSwipeLength
+                        // wurstfinger's slide: it latches once the drag is past the touch slop and mostly sideways
+                        // (an up or down flick on space stays a flick), then moves one character per SLIDE_STEP_DP
+                        // of travel, the remainder carried into the next step. on top of it a gain by finger speed:
+                        // a crawl is finer than wurstfinger, a fling covers more
+                        val slideStep = SLIDE_STEP_DP.dp.toPx()
+                        val nowMs = change.uptimeMillis
+                        if (slideLastMs > 0L && nowMs > slideLastMs) {
+                            val instant = abs(x) / density / (nowMs - slideLastMs)
+                            slideSpeed = 0.6f * slideSpeed + 0.4f * instant
+                        }
+                        slideLastMs = nowMs
+                        val speedT = ((slideSpeed - SLIDE_SPEED_SLOW) / (SLIDE_SPEED_FAST - SLIDE_SPEED_SLOW)).coerceIn(0f, 1f)
+                        val slideGain = SLIDE_GAIN_SLOW + (SLIDE_GAIN_FAST - SLIDE_GAIN_SLOW) * speedT * speedT * (3 - 2 * speedT)
+                        val slideLatch =
+                            abs(offsetX) + viewConfiguration.touchSlop >= minSwipeLength &&
+                                abs(offsetX) > abs(offsetY) &&
+                                (abs(offsetY) < minSwipeLength || abs(offsetX) > 2 * abs(offsetY))
 
-                        // These keys have a lot of functionality.
-                        // We can tap; swipe; slide the cursor left/right; select and delete text
-                        // Spacebar:
-                        //      Swipe up/down/left/right
-                        //      Slide gesture
-                        //          With slide gesture deadzone to allow normal swipes
-                        //          Without deadzone
-                        //      Slide up to enter selection mode.
-                        // Backspace key:
-                        //      Swipe left and right to delete whole word
-                        //      Slide gesture delete
-                        //          Wtih slide gesture deadzone to allow normal swipes
-                        //          Without deadzone
                         if ((key.slideType == SlideType.MOVE_CURSOR || key.slideType == SlideType.DELETE) && slideHoldEnabled) {
                             handleSlideHold()
                         } else if (key.slideType == SlideType.MOVE_CURSOR && slideEnabled) {
@@ -729,47 +740,27 @@ fun KeyboardKey(
                                 // If user slides upwards, enable selection
                                 hasSlideMoveCursorTriggered = true
                                 if (!selection.active) {
-                                    // Activate selection
                                     selection = startSelection(ime)
                                 }
 
-                                val cursorMovement =
-                                    slideCursorDistance(offsetX, timeOfLastAccelerationInput, slideCursorMovementMode, slideSensitivity)
-                                timeOfLastAccelerationInput = System.currentTimeMillis()
-                                if (cursorMovement >= 1 || cursorMovement <= -1) {
-                                    if (cursorMovement < 0.00) {
-                                        selection.left(abs(cursorMovement))
+                                slideResidual += x * slideGain
+                                val steps = (slideResidual / slideStep).toInt()
+                                if (steps != 0) {
+                                    if (steps < 0) {
+                                        selection.left(abs(steps))
                                     } else {
-                                        selection.right(abs(cursorMovement))
+                                        selection.right(steps)
                                     }
                                     ime.currentInputConnection.setSelection(
                                         selection.start,
                                         selection.end,
                                     )
-                                    // reset offsetX, do not reset offsetY when sliding, it will break selecting
-                                    offsetX = 0f
-                                    // selection has changed; give feedback
+                                    slideResidual -= steps * slideStep
                                     if (vibrateOnSlide) Tick.play(ctx)
                                 }
-                            } else if ((
-                                    slideSpacebarDeadzoneEnabled &&
-                                        (abs(offsetX) > slideOffsetTrigger) &&
-                                        // if we've gone past the deadzone
-                                        (!hasSlideMoveCursorTriggered)
-                                ) ||
-                                // OR we don't use the deadzone
-                                ((!hasSlideMoveCursorTriggered) && (!slideSpacebarDeadzoneEnabled)) ||
-                                // OR we have already started slide gesture mode.
-                                hasSlideMoveCursorTriggered
-                            ) {
-                                // If user slides horizontally only, move cursor
-
-                                // The first time we enter this, reset offsetX, because of the slideOffsetTrigger
-                                if (!hasSlideMoveCursorTriggered) {
-                                    // reset offsetX, do not reset offsetY when sliding, it will break selecting
-                                    offsetX = 0f
-                                    hasSlideMoveCursorTriggered = true
-                                }
+                            } else if (hasSlideMoveCursorTriggered || slideLatch) {
+                                slideResidual += if (hasSlideMoveCursorTriggered) x * slideGain else offsetX
+                                hasSlideMoveCursorTriggered = true
 
                                 var lengthOfSelectedText = 0
                                 if (selection.active) {
@@ -794,18 +785,10 @@ fun KeyboardKey(
                                     }
                                 }
 
-                                var cursorMovement =
-                                    slideCursorDistance(offsetX, timeOfLastAccelerationInput, slideCursorMovementMode, slideSensitivity)
-                                timeOfLastAccelerationInput = System.currentTimeMillis()
-                                if (cursorMovement > 0) {
-                                    // Increment distance by one, because a value of 2 moves the cursor by 1 character.
-                                    cursorMovement += 1
-                                }
-
-                                // Move the cursor
-                                // For some reason, '2' moves the cursor to the right by 1 character.
-                                //                 '-1' moves the cursor to the left  by 1 character.
-                                if (cursorMovement >= 2 || cursorMovement <= -1) {
+                                val steps = (slideResidual / slideStep).toInt()
+                                if (steps != 0) {
+                                    // commitText's cursor position: 2 is one character right, -1 one left
+                                    var cursorMovement = if (steps > 0) steps + 1 else steps
                                     if (lengthOfSelectedText > 0) {
                                         // Deselect text that has been selected, but the selection wasn't done by this keyboard.
                                         selection = startSelection(ime)
@@ -813,18 +796,15 @@ fun KeyboardKey(
                                             selection.start,
                                             selection.end,
                                         )
-                                        // Reset the selection
                                         selection = Selection()
 
                                         // Move the cursor to the end of the selection if we swipe right.
-                                        if (cursorMovement >= 2) {
+                                        if (steps > 0) {
                                             cursorMovement += lengthOfSelectedText
                                         }
                                     }
                                     ime.currentInputConnection.commitText("", cursorMovement)
-                                    // reset offsetX, do not reset offsetY when sliding, it will break selecting
-                                    offsetX = 0f
-                                    // selection has changed; give feedback
+                                    slideResidual -= steps * slideStep
                                     if (vibrateOnSlide) Tick.play(ctx)
                                 }
                             }
