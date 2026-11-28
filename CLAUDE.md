@@ -93,7 +93,7 @@ mostly defaults and a handful of settings; a user can still pick any upstream th
   0.75 at a crawl (≤0.15 dp/ms) to 2.2 at a fling (≥0.9 dp/ms), the remainder carried over (`KeyboardKey.kt`, the
   `SLIDE_*` constants). upstream's was a ~13 mm dead zone (¾ key + the swipe length) and a per-frame velocity step
   that threw its remainder away, so slow slides came out short; its sensitivity, acceleration mode and spacebar
-  deadzone settings no longer touch the space bar. on backspace the slide is still upstream's (see below).
+  deadzone settings no longer touch the space bar.
 - **flick smoothing**: Behavior → "Flick smoothing", the Savitzky–Golay window, 3–11 odd, default 5 (3 is a
   plain moving average, as in Wurstfinger). every other knob of the reader is hardcoded at Wurstfinger's default.
 - **the panel** (`IMEService.dressPanel`): the IME window is exactly the keyboard's rectangle and
