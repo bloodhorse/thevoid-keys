@@ -15,8 +15,9 @@ object WordPick {
     const val ANGLE_BAND_DEG = 10.0
     const val TRAVEL_BAND_DP = 8.0
 
-    // how hard the word pulls: P(letter)^this. 1 is plain Bayes with geometry as the likelihood
-    const val WORD_WEIGHT = 1.0
+    // how hard the word pulls: P(letter)^this. 1 is plain Bayes with geometry as the likelihood;
+    // under 1 the thumb gets more say: at 0.75 a word 10 times surer counts as 5.6
+    const val WORD_WEIGHT = 0.75
 
     fun interface Model {
         fun prob(
@@ -55,7 +56,9 @@ object WordPick {
     /**
      * travel and minSwipe in px; angle in Thumb-Key's degrees; resolve maps a direction (null = tap)
      * to what the key types. context is asked only when a borderline pair of letters turns up, and
-     * null from it (a password field, no connection) means geometry alone.
+     * null from it (a password field, no connection) means geometry alone. so does "", a word's first
+     * letter: there the model knows only which letters start words often, and that's no reason to
+     * overrule the thumb.
      */
     fun decide(
         travel: Double,
@@ -84,7 +87,7 @@ object WordPick {
             if (!asked) {
                 asked = true
                 ctx = context()
-                m = if (ctx != null) model() else null
+                m = if (!ctx.isNullOrEmpty()) model() else null
             }
             return m != null
         }

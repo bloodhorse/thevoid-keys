@@ -201,6 +201,19 @@ class WordPickTest {
     }
 
     @Test
+    fun aWordsFirstLetterIsTheThumbs() {
+        var angle = 0.0
+        while (angle < 360) {
+            for (t in listOf(5.0, 8.0, 11.0, 12.0, 13.0, 16.0, 19.0)) {
+                val r = pick(o, angle, "", travelDp = t)
+                assertTrue("$angle $t", r.steps.isEmpty())
+                assertEquals("$angle $t", r.geo, r.action)
+            }
+            angle += 0.25
+        }
+    }
+
+    @Test
     fun symbolsNeverCompete() {
         // e: right is z, down-right a colon; the z|: edge sits at 60
         assertEquals(":", typed(pick(e, 59.0, "ja").action))
