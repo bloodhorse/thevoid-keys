@@ -37,8 +37,10 @@ mostly defaults and a handful of settings; a user can still pick any upstream th
   can land near, the edge between two slices (`ANGLE_BAND_DEG` 10 either side) and `min_swipe_length` between
   a flick and the tap (`TRAVEL_BAND_DP` 8 either side). inside a band geometry's weight for its own side runs
   from 0.5 on the line to 1 at the rim, the other side gets the rest, and each side's weight times
-  P(letter | the word so far)^`WORD_WEIGHT` (1) decides; a strict win, so a word with no opinion never moves
-  anything. the angle pair is settled first, then flick against tap, so there are never three-way fights.
+  P(letter | the word so far)^`WORD_WEIGHT` (0.75, under 1 so the thumb has more say than plain Bayes) decides;
+  a strict win, so a word with no opinion never moves anything. **a word's first letter is never asked**: with
+  no letters before it the model only knows which letters start words often, and it was turning his `g` into
+  `d`. the angle pair is settled first, then flick against tap, so there are never three-way fights.
   only a letter against a letter: if either side is a symbol, space, digit or action, geometry stands. an
   empty slice counts as the tap letter, which is how `v` against `a` gets in: a flick toward `v` that goes
   flat lands in `a`'s empty up-right quadrant. the model is asked only when a pair turns up; the context is
