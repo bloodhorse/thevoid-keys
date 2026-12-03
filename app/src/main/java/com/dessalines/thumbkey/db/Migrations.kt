@@ -339,3 +339,10 @@ val MIGRATION_30_31 =
             db.execSQL("ALTER TABLE AppSettings ADD COLUMN outline_strength INTEGER NOT NULL DEFAULT $DEFAULT_OUTLINE_STRENGTH")
         }
     }
+
+val MIGRATION_31_32 =
+    object : Migration(31, 32) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE AppSettings ADD COLUMN neon TEXT NOT NULL DEFAULT '$DEFAULT_NEON'")
+        }
+    }

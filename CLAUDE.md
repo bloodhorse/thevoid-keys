@@ -128,6 +128,21 @@ mostly defaults and a handful of settings; a user can still pick any upstream th
   writes the db on every step, not on release: focus "Test out Thumb-Key" at the bottom of the screen, scroll
   the slider above the keyboard, and the keys change under the thumb as it drags (`shots/outline-live-drag.png`
   is cyan 85% mid-drag; `shots/outline-cyan30.png` is cyan 30%).
+- **the neon board** (`utils/Neon.kt`), on by default: bekh's old Mi Mix keyboard
+  (`~/tower/forge/thevoid/docs/keyboards/neon-board.png`), sketched on thevoid's `mock/neon.html` and carried
+  here. every key is a U of neon tube, the bottom edge and the sides fading out `reach`% up the key, no top edge,
+  a halo hugging the line (a blurred wider stroke, `BlurMaskFilter`), the inside dark. drawn by `drawNeonFrame` in a
+  `drawBehind` placed before the key's `.clip`, so the halo spills past the key; the theme's tile and border are
+  skipped while it's on. controllers (`backgroundColor` SURFACE_VARIANT, except the space bar) take `mod`, the
+  violet; text is `ink` with PRIMARY at full, SECONDARY at `flick`%, MUTED at `sym`%. a press lights the key: sides
+  to the top, the halo full. all of it is one text column, `neon` (db v32, `MIGRATION_31_32`), as
+  `on=1 radius=3.5 reach=85 … frame=52b7e8 ink=4dc0eb mod=8c88ba` (`DEFAULT_NEON`, bekh's numbers off the sheet),
+  decoded once in `ComposeKeyboardView` into `LocalNeon`; `LocalNeonMod` tells a key's text it sits on a controller.
+  two writers, both live while the keyboard is up: Look and feel's "Neon board" section (`NeonSettings.kt`, a
+  switch, four palettes, a slider per knob writing on every step) and the mac, `sh tools/neon.sh reach=70 glow=.6`
+  (a palette name, `reset`, or nothing to read it), a broadcast to `NeonReceiver`, exported but guarded by `DUMP`
+  so only the shell can send it. the words must reach the phone as one quoted string: unquoted, its shell splits
+  them and only the first knob lands (the script quotes them).
 - **no press animation**: upstream flashed the key and dropped the typed letter down it; both
   `AnimatedVisibility` blocks are gone from `KeyboardKey`. the pressed tint stays.
 - **`keyboards/CommonKeys.kt`** (shared by every layout): `EMOJI_KEY_ITEM` keeps its name but is the

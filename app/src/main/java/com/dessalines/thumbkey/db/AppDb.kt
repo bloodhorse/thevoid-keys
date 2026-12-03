@@ -84,6 +84,11 @@ const val DEFAULT_SMOOTHING_WINDOW = 5
 const val DEFAULT_OUTLINE_COLOR = 0
 const val DEFAULT_OUTLINE_STRENGTH = 13
 
+// the neon board, as utils/Neon.kt encodes it; bekh's numbers off the mock's neon.html
+const val DEFAULT_NEON =
+    "on=1 radius=3.5 reach=85 solid=18 line=1.25 hot=10 glow=0.45 spread=1.4 blur=5 fill=0 flick=95 sym=65 " +
+        "frame=52b7e8 ink=4dc0eb mod=8c88ba"
+
 @Entity
 data class AppSettings(
     @PrimaryKey(autoGenerate = true) val id: Int,
@@ -385,6 +390,11 @@ data class AppSettings(
         defaultValue = DEFAULT_OUTLINE_STRENGTH.toString(),
     )
     val outlineStrength: Int = DEFAULT_OUTLINE_STRENGTH,
+    @ColumnInfo(
+        name = "neon",
+        defaultValue = "'$DEFAULT_NEON'",
+    )
+    val neon: String = DEFAULT_NEON,
 )
 
 data class LayoutsUpdate(
@@ -606,6 +616,9 @@ interface AppSettingsDao {
 
     @Query("UPDATE AppSettings SET last_version_code_viewed = :versionCode")
     suspend fun updateLastVersionCode(versionCode: Int)
+
+    @Query("UPDATE AppSettings SET neon = :neon")
+    fun updateNeon(neon: String)
 }
 
 // Declares the DAO as a private property in the constructor. Pass in the DAO
@@ -656,6 +669,11 @@ class AppSettingsRepository(
     }
 
     @WorkerThread
+    fun updateNeon(neon: String) {
+        appSettingsDao.updateNeon(neon)
+    }
+
+    @WorkerThread
     suspend fun updateLastVersionCodeViewed(versionCode: Int) {
         appSettingsDao.updateLastVersionCode(versionCode)
     }
@@ -678,7 +696,7 @@ class AppSettingsRepository(
 }
 
 @Database(
-    version = 31,
+    version = 32,
     entities = [AppSettings::class],
     exportSchema = true,
 )
@@ -731,6 +749,7 @@ abstract class AppDB : RoomDatabase() {
                             MIGRATION_28_29,
                             MIGRATION_29_30,
                             MIGRATION_30_31,
+                            MIGRATION_31_32,
                         )
                         // Necessary because it can't insert data on creation
                         .addCallback(
@@ -803,6 +822,11 @@ class AppSettingsViewModel(
     fun updateOtherSettings(otherSettings: OtherSettingsUpdate) =
         viewModelScope.launch {
             repository.updateOtherSettings(otherSettings)
+        }
+
+    fun updateNeon(neon: String) =
+        viewModelScope.launch(Dispatchers.IO) {
+            repository.updateNeon(neon)
         }
 
     fun updateLastVersionCodeViewed(versionCode: Int) =

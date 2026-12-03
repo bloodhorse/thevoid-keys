@@ -575,6 +575,8 @@ fun LookAndFeelScreen(
                         },
                     )
 
+                    NeonSettings(settings?.neon, appSettingsViewModel)
+
                     SliderPreference(
                         value = keyPaddingState,
                         sliderValue = keyPaddingSliderState,

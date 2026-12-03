@@ -17,6 +17,9 @@ import com.dessalines.thumbkey.db.ClipboardRepository
 import com.dessalines.thumbkey.ui.components.keyboard.KeyboardScreen
 import com.dessalines.thumbkey.ui.theme.ThumbkeyTheme
 import com.dessalines.thumbkey.utils.KeyboardPosition
+import com.dessalines.thumbkey.utils.LocalNeon
+import com.dessalines.thumbkey.utils.Neon
+import androidx.compose.runtime.remember
 import com.dessalines.thumbkey.utils.keyboardLayoutsSetFromDbIndexString
 import com.dessalines.thumbkey.utils.resolveKeyboardDefinition
 import com.dessalines.thumbkey.utils.toBool
@@ -34,11 +37,13 @@ class ComposeKeyboardView(
         val settingsState = settingsRepo.appSettings.observeAsState()
         val settings by settingsState
         val ctx = context as IMEService
+        val neonText = settings?.neon
+        val neon = remember(neonText) { Neon.decode(neonText) }
 
         ThumbkeyTheme(
             settings = settings,
         ) {
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr, LocalNeon provides neon) {
                 KeyboardScreen(
                     settings = settings,
                     clipboardRepository = clipboardRepo,

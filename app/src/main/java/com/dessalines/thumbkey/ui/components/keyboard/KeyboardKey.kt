@@ -68,6 +68,7 @@ import com.dessalines.thumbkey.utils.Flicklog
 import com.dessalines.thumbkey.utils.Flicklog.watch
 import com.dessalines.thumbkey.utils.FontSizeVariant
 import com.dessalines.thumbkey.utils.KeyAction
+import com.dessalines.thumbkey.utils.ColorVariant
 import com.dessalines.thumbkey.utils.KeyC
 import com.dessalines.thumbkey.utils.KeyDisplay
 import com.dessalines.thumbkey.utils.KeyItemC
@@ -84,6 +85,11 @@ import com.dessalines.thumbkey.utils.colorVariantToColor
 import com.dessalines.thumbkey.utils.deleteWordBeforeCursor
 import com.dessalines.thumbkey.utils.doneKeyAction
 import com.dessalines.thumbkey.utils.LocalFlickScale
+import com.dessalines.thumbkey.utils.LocalNeon
+import com.dessalines.thumbkey.utils.LocalNeonMod
+import com.dessalines.thumbkey.utils.drawNeonFrame
+import com.dessalines.thumbkey.utils.neonTextColor
+import androidx.compose.ui.draw.drawBehind
 import com.dessalines.thumbkey.utils.fontSizeVariantToFontSize
 import com.dessalines.thumbkey.utils.isPasswordField
 import com.dessalines.thumbkey.utils.nextWordAfterCursor
@@ -296,8 +302,18 @@ fun KeyboardKey(
     var slideHoldTickCount by remember { mutableIntStateOf(0) }
     var slideHoldRepeatJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
 
+    // the neon board (utils/Neon.kt): controllers take its violet, except the space bar, which stays a key
+    val neon = LocalNeon.current
+    val neonMod =
+        key.backgroundColor == ColorVariant.SURFACE_VARIANT &&
+            (key.center.action as? KeyAction.CommitText)?.text != " "
+    val neonHue = if (neonMod) neon.modColor else neon.frameColor
+    val lit = isDragged.value || isPressed
+
     val backgroundColor =
-        if (!(isDragged.value || isPressed)) {
+        if (neon.on) {
+            neonHue.copy(alpha = (neon.fill / 100f).coerceIn(0f, 1f))
+        } else if (!lit) {
             colorVariantToColor(colorVariant = key.backgroundColor)
         } else {
             MaterialTheme.colorScheme.inversePrimary
@@ -590,9 +606,10 @@ fun KeyboardKey(
             .height(keyHeight.dp)
             .width(keyWidth.dp * key.widthMultiplier)
             .padding(keyPadding.dp)
-            .clip(RoundedCornerShape(keyRadius.dp))
+            .then(if (neon.on) Modifier.drawBehind { drawNeonFrame(neon, neonHue, lit) } else Modifier)
+            .clip(RoundedCornerShape(if (neon.on) neon.radius.dp else keyRadius.dp))
             .then(
-                if (keyBorderWidth > 0.0) {
+                if (keyBorderWidth > 0.0 && !neon.on) {
                     Modifier.border(
                         keyBorderWidth.dp,
                         keyBorderColour,
@@ -1102,7 +1119,7 @@ fun KeyboardKey(
             }
         }
 
-    CompositionLocalProvider(LocalViewConfiguration provides holdViewConfiguration) {
+    CompositionLocalProvider(LocalViewConfiguration provides holdViewConfiguration, LocalNeonMod provides neonMod) {
     Box(
         modifier = keyboardKeyModifier,
     ) {
@@ -1230,7 +1247,13 @@ fun KeyText(
     hideSymbols: Boolean,
     capsLock: Boolean,
 ) {
-    val color = colorVariantToColor(colorVariant = key.color)
+    val neon = LocalNeon.current
+    val color =
+        if (neon.on) {
+            neonTextColor(neon, LocalNeonMod.current, key.color)
+        } else {
+            colorVariantToColor(colorVariant = key.color)
+        }
     val isUpperCase =
         when (key.display) {
             is KeyDisplay.TextDisplay -> {
