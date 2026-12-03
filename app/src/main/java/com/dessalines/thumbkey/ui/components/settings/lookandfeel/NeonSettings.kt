@@ -42,6 +42,8 @@ private val KNOBS =
         Knob("fill", "Fill %", 0f..30f, 29) { it.fill },
         Knob("flick", "Flicks %", 0f..100f, 19) { it.flick },
         Knob("sym", "Symbols %", 0f..100f, 19) { it.sym },
+        Knob("after", "Afterglow ms", 0f..600f, 23) { it.after },
+        Knob("flare", "Strike glow", 0f..1f, 19) { it.flare },
     )
 
 private val PALETTE_NAMES =
@@ -82,6 +84,13 @@ fun NeonSettings(
         title = { Text("Neon colours") },
         summary = { Text("frame #%06x, ink #%06x, controllers #%06x".format(neon.frame and 0xFFFFFF, neon.ink and 0xFFFFFF, neon.mod and 0xFFFFFF)) },
         icon = { Icon(Icons.Outlined.Palette, contentDescription = null) },
+    )
+
+    SwitchPreference(
+        value = neon.pick,
+        onValueChange = { write("pick=${if (it) 1 else 0}") },
+        title = { Text("Light the flick letter") },
+        summary = { Text("The letter the thumb is in glows while it drags") },
     )
 
     for (k in KNOBS) {

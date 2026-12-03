@@ -86,6 +86,14 @@ import com.dessalines.thumbkey.utils.deleteWordBeforeCursor
 import com.dessalines.thumbkey.utils.doneKeyAction
 import com.dessalines.thumbkey.utils.LocalFlickScale
 import com.dessalines.thumbkey.utils.LocalNeon
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Animatable
 import com.dessalines.thumbkey.utils.LocalNeonMod
 import com.dessalines.thumbkey.utils.drawNeonFrame
 import com.dessalines.thumbkey.utils.neonTextColor
@@ -309,6 +317,19 @@ fun KeyboardKey(
             (key.center.action as? KeyAction.CommitText)?.text != " "
     val neonHue = if (neonMod) neon.modColor else neon.frameColor
     val lit = isDragged.value || isPressed
+    // the strike: the raw finger, not Compose's press (which a quick tap can finish before it ever shows),
+    // snapping to 1 on touch and dying out over `after` ms once it lifts
+    var touching by remember { mutableStateOf(false) }
+    val strike = remember { Animatable(0f) }
+    LaunchedEffect(touching, neon.after) {
+        if (touching) {
+            strike.snapTo(1f)
+        } else if (neon.after <= 0f) {
+            strike.snapTo(0f)
+        } else {
+            strike.animateTo(0f, tween(neon.after.toInt(), easing = LinearOutSlowInEasing))
+        }
+    }
 
     val backgroundColor =
         if (neon.on) {
@@ -606,7 +627,23 @@ fun KeyboardKey(
             .height(keyHeight.dp)
             .width(keyWidth.dp * key.widthMultiplier)
             .padding(keyPadding.dp)
-            .then(if (neon.on) Modifier.drawBehind { drawNeonFrame(neon, neonHue, lit) } else Modifier)
+            .then(
+                if (neon.on) {
+                    Modifier
+                        .pointerInput(Unit) {
+                            awaitEachGesture {
+                                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                                touching = true
+                                do {
+                                    val e = awaitPointerEvent(PointerEventPass.Initial)
+                                } while (e.changes.any { it.pressed })
+                                touching = false
+                            }
+                        }.drawBehind { drawNeonFrame(neon, neonHue, strike.value) }
+                } else {
+                    Modifier
+                },
+            )
             .clip(RoundedCornerShape(if (neon.on) neon.radius.dp else keyRadius.dp))
             .then(
                 if (keyBorderWidth > 0.0 && !neon.on) {
@@ -1119,6 +1156,7 @@ fun KeyboardKey(
             }
         }
 
+    val neonPick = if (neon.on && neon.pick && touching) tickSlice else null
     CompositionLocalProvider(LocalViewConfiguration provides holdViewConfiguration, LocalNeonMod provides neonMod) {
     Box(
         modifier = keyboardKeyModifier,
@@ -1134,7 +1172,7 @@ fun KeyboardKey(
                     ),
         ) {
             key.getSwipe(SwipeDirection.TOP_LEFT)?.let {
-                KeyText(it, (keySize - keyBorderWidth).dp, hideLetters, hideSymbols, capsLock)
+                KeyText(it, (keySize - keyBorderWidth).dp, hideLetters, hideSymbols, capsLock, picked = neonPick == SwipeDirection.TOP_LEFT)
             }
         }
         Box(
@@ -1145,7 +1183,7 @@ fun KeyboardKey(
                     .padding(vertical = yPadding),
         ) {
             key.getSwipe(SwipeDirection.TOP)?.let {
-                KeyText(it, (keySize - keyBorderWidth).dp, hideLetters, hideSymbols, capsLock)
+                KeyText(it, (keySize - keyBorderWidth).dp, hideLetters, hideSymbols, capsLock, picked = neonPick == SwipeDirection.TOP)
             }
         }
         Box(
@@ -1159,7 +1197,7 @@ fun KeyboardKey(
                     ),
         ) {
             key.getSwipe(SwipeDirection.TOP_RIGHT)?.let {
-                KeyText(it, (keySize - keyBorderWidth).dp, hideLetters, hideSymbols, capsLock)
+                KeyText(it, (keySize - keyBorderWidth).dp, hideLetters, hideSymbols, capsLock, picked = neonPick == SwipeDirection.TOP_RIGHT)
             }
         }
         Box(
@@ -1170,7 +1208,7 @@ fun KeyboardKey(
                     .padding(horizontal = xPadding),
         ) {
             key.getSwipe(SwipeDirection.LEFT)?.let {
-                KeyText(it, (keySize - keyBorderWidth).dp, hideLetters, hideSymbols, capsLock)
+                KeyText(it, (keySize - keyBorderWidth).dp, hideLetters, hideSymbols, capsLock, picked = neonPick == SwipeDirection.LEFT)
             }
         }
         Box(
@@ -1190,7 +1228,7 @@ fun KeyboardKey(
                     .padding(horizontal = xPadding),
         ) {
             key.getSwipe(SwipeDirection.RIGHT)?.let {
-                KeyText(it, (keySize - keyBorderWidth).dp, hideLetters, hideSymbols, capsLock)
+                KeyText(it, (keySize - keyBorderWidth).dp, hideLetters, hideSymbols, capsLock, picked = neonPick == SwipeDirection.RIGHT)
             }
         }
         Box(
@@ -1204,7 +1242,7 @@ fun KeyboardKey(
                     ),
         ) {
             key.getSwipe(SwipeDirection.BOTTOM_LEFT)?.let {
-                KeyText(it, (keySize - keyBorderWidth).dp, hideLetters, hideSymbols, capsLock)
+                KeyText(it, (keySize - keyBorderWidth).dp, hideLetters, hideSymbols, capsLock, picked = neonPick == SwipeDirection.BOTTOM_LEFT)
             }
         }
         Box(
@@ -1215,7 +1253,7 @@ fun KeyboardKey(
                     .padding(vertical = yPadding),
         ) {
             key.getSwipe(SwipeDirection.BOTTOM)?.let {
-                KeyText(it, (keySize - keyBorderWidth).dp, hideLetters, hideSymbols, capsLock)
+                KeyText(it, (keySize - keyBorderWidth).dp, hideLetters, hideSymbols, capsLock, picked = neonPick == SwipeDirection.BOTTOM)
             }
         }
         Box(
@@ -1229,7 +1267,7 @@ fun KeyboardKey(
                     ),
         ) {
             key.getSwipe(SwipeDirection.BOTTOM_RIGHT)?.let {
-                KeyText(it, (keySize - keyBorderWidth).dp, hideLetters, hideSymbols, capsLock)
+                KeyText(it, (keySize - keyBorderWidth).dp, hideLetters, hideSymbols, capsLock, picked = neonPick == SwipeDirection.BOTTOM_RIGHT)
             }
         }
 
@@ -1246,10 +1284,13 @@ fun KeyText(
     hideLetters: Boolean,
     hideSymbols: Boolean,
     capsLock: Boolean,
+    picked: Boolean = false,
 ) {
     val neon = LocalNeon.current
     val color =
-        if (neon.on) {
+        if (neon.on && picked) {
+            (if (LocalNeonMod.current) neon.modColor else neon.inkColor)
+        } else if (neon.on) {
             neonTextColor(neon, LocalNeonMod.current, key.color)
         } else {
             colorVariantToColor(colorVariant = key.color)
@@ -1316,6 +1357,7 @@ fun KeyText(
                     fontSize = spSize,
                     lineHeight = spSize,
                     color = color,
+                    style = if (picked) TextStyle(shadow = Shadow(color, blurRadius = 18f)) else TextStyle.Default,
                 )
             }
         }

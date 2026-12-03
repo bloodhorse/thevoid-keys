@@ -28,6 +28,9 @@ data class Neon(
     val fill: Float = 0f, // % of the frame's colour inside the key
     val flick: Float = 95f, // % alpha of the flick letters
     val sym: Float = 65f, // % alpha of the symbols
+    val after: Float = 200f, // ms the strike takes to die out after the finger lifts; 0 cuts it dead
+    val flare: Float = 1f, // the halo's alpha at the strike
+    val pick: Boolean = true, // the flick letter the thumb is in lights up while it drags
     val frame: Long = 0xFF52B7E8,
     val ink: Long = 0xFF4DC0EB,
     val mod: Long = 0xFF8C88BA,
@@ -50,6 +53,9 @@ data class Neon(
             "fill" to num(fill),
             "flick" to num(flick),
             "sym" to num(sym),
+            "after" to num(after),
+            "flare" to num(flare),
+            "pick" to (if (pick) "1" else "0"),
             "frame" to hex(frame),
             "ink" to hex(ink),
             "mod" to hex(mod),
@@ -86,6 +92,9 @@ data class Neon(
             "fill" -> f?.let { copy(fill = it) }
             "flick" -> f?.let { copy(flick = it) }
             "sym" -> f?.let { copy(sym = it) }
+            "after" -> f?.let { copy(after = it) }
+            "flare" -> f?.let { copy(flare = it) }
+            "pick" -> copy(pick = v == "1" || v == "true" || v == "on")
             "frame" -> parseHex(v)?.let { copy(frame = it) }
             "ink" -> parseHex(v)?.let { copy(ink = it) }
             "mod" -> parseHex(v)?.let { copy(mod = it) }
@@ -123,19 +132,21 @@ val LocalNeon = compositionLocalOf { Neon(on = false) }
 val LocalNeonMod = compositionLocalOf { false }
 
 // the U, drawn behind a key's padded box and not clipped by it, so the halo can spill past the edge.
-// `lit` is a press: the sides climb all the way and the halo comes up full.
+// `strike` is the touch, 1 while the finger is down and dying to 0 after it lifts: the sides climb all the
+// way, the halo comes up to `flare` and the line runs near white, like a tube struck.
 fun DrawScope.drawNeonFrame(
     n: Neon,
     color: Color,
-    lit: Boolean,
+    strike: Float,
 ) {
+    val s = strike.coerceIn(0f, 1f)
     val w = size.width
     val h = size.height
     val lineW = n.line * density
     val r = (n.radius * density).coerceAtMost(minOf(w, h) / 2)
-    val reach = (if (lit) 100f else n.reach).coerceIn(1f, 100f) / 100f
+    val reach = (n.reach + (100f - n.reach) * s).coerceIn(1f, 100f) / 100f
     val solid = (n.solid / 100f).coerceIn(0f, reach)
-    val glow = if (lit) maxOf(n.glow * 2f, 0.9f) else n.glow
+    val glow = n.glow + (maxOf(n.flare, n.glow) - n.glow) * s
 
     // the tube's centre line, half a line in from the box
     val inset = lineW / 2
@@ -176,7 +187,8 @@ fun DrawScope.drawNeonFrame(
                 }
             nc.drawPath(path, halo)
         }
-        val hot = lerp(color, Color.White, (n.hot / 100f).coerceIn(0f, 1f))
+        val hotPct = n.hot + (maxOf(n.hot, 55f) - n.hot) * s
+        val hot = lerp(color, Color.White, (hotPct / 100f).coerceIn(0f, 1f))
         val tube =
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.STROKE

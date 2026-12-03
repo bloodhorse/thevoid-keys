@@ -134,8 +134,13 @@ mostly defaults and a handful of settings; a user can still pick any upstream th
   a halo hugging the line (a blurred wider stroke, `BlurMaskFilter`), the inside dark. drawn by `drawNeonFrame` in a
   `drawBehind` placed before the key's `.clip`, so the halo spills past the key; the theme's tile and border are
   skipped while it's on. controllers (`backgroundColor` SURFACE_VARIANT, except the space bar) take `mod`, the
-  violet; text is `ink` with PRIMARY at full, SECONDARY at `flick`%, MUTED at `sym`%. a press lights the key: sides
-  to the top, the halo full. all of it is one text column, `neon` (db v32, `MIGRATION_31_32`), as
+  violet; text is `ink` with PRIMARY at full, SECONDARY at `flick`%, MUTED at `sym`%. **the strike**: a touch
+  lights the key, the sides to the top, the halo to `flare`, the line near white, and dies out over `after` ms once
+  the finger lifts (`LinearOutSlowInEasing`; 0 cuts it dead). it follows the raw finger (an Initial-pass watcher
+  on the key), not Compose's press, which a 50 ms tap can finish before it ever shows; the level is an
+  `Animatable` read only inside `drawBehind`, so a strike repaints without recomposing. **the pick**: while a
+  flick drags, the letter in the slice it's in (`tickSlice`, the slice tick's own reading) goes to full ink with
+  a glow (`pick=1`). all of it is one text column, `neon` (db v32, `MIGRATION_31_32`), as
   `on=1 radius=3.5 reach=85 … frame=52b7e8 ink=4dc0eb mod=8c88ba` (`DEFAULT_NEON`, bekh's numbers off the sheet),
   decoded once in `ComposeKeyboardView` into `LocalNeon`; `LocalNeonMod` tells a key's text it sits on a controller.
   two writers, both live while the keyboard is up: Look and feel's "Neon board" section (`NeonSettings.kt`, a
@@ -143,6 +148,10 @@ mostly defaults and a handful of settings; a user can still pick any upstream th
   (a palette name, `reset`, or nothing to read it), a broadcast to `NeonReceiver`, exported but guarded by `DUMP`
   so only the shell can send it. the words must reach the phone as one quoted string: unquoted, its shell splits
   them and only the first knob lands (the script quotes them).
+  **`DEFAULT_NEON` is also the column's SQL default, so Room hashes it into the schema**: changing it without a
+  migration crash-loops the keyboard on open ("Room cannot verify the data integrity"), which took his keyboard
+  down for five minutes once. a new knob goes only in `Neon`'s data class defaults; decode fills whatever the
+  stored string lacks from them.
 - **no press animation**: upstream flashed the key and dropped the typed letter down it; both
   `AnimatedVisibility` blocks are gone from `KeyboardKey`. the pressed tint stays.
 - **`keyboards/CommonKeys.kt`** (shared by every layout): `EMOJI_KEY_ITEM` keeps its name but is the

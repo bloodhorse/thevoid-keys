@@ -84,7 +84,9 @@ const val DEFAULT_SMOOTHING_WINDOW = 5
 const val DEFAULT_OUTLINE_COLOR = 0
 const val DEFAULT_OUTLINE_STRENGTH = 13
 
-// the neon board, as utils/Neon.kt encodes it; bekh's numbers off the mock's neon.html
+// the neon board, as utils/Neon.kt encodes it; bekh's numbers off the mock's neon.html. it's also the column's SQL
+// default, so Room hashes it into the schema: never change it without a migration. a new knob goes in Neon's
+// data class defaults only; decode fills anything the string lacks from them.
 const val DEFAULT_NEON =
     "on=1 radius=3.5 reach=85 solid=18 line=1.25 hot=10 glow=0.45 spread=1.4 blur=5 fill=0 flick=95 sym=65 " +
         "frame=52b7e8 ink=4dc0eb mod=8c88ba"
