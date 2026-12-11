@@ -42,13 +42,25 @@ object Slices {
         dy: Float,
     ): Double = norm(Math.toDegrees(atan2(dx.toDouble(), dy.toDouble())))
 
+    // a flick shorter than this never takes the fold: a drifting tap still types the tap letter (his taps
+    // move 0 dp, his shortest real flicks 16)
+    const val FOLD_DP = 16f
+
+    /**
+     * fit: where his own lines put an arc's start (Fitted, by the key's letter); a direction missing from it
+     * keeps the 60/30 cut. fold: an empty straight beside a held diagonal gives the diagonal its half, the
+     * way an empty diagonal already does, for a flick that went somewhere (FOLD_DP); a 150 dp drag down on
+     * `i` typed `i`, which nobody flicks a key's width to mean
+     */
     fun arcs(
         type: SwipeNWay,
+        fit: Map<SwipeDirection, Double>? = null,
+        fold: Boolean = false,
         holds: (SwipeDirection) -> Boolean,
     ): List<Arc> =
         when (type) {
             SwipeNWay.EIGHT_WAY -> {
-                eightWay(holds)
+                eightWay(holds, fit, fold)
             }
 
             SwipeNWay.FOUR_WAY_CROSS -> {
@@ -78,16 +90,24 @@ object Slices {
             }
         }.sortedBy { it.start }
 
-    private fun eightWay(holds: (SwipeDirection) -> Boolean): List<Arc> {
+    private fun eightWay(
+        holds: (SwipeDirection) -> Boolean,
+        fit: Map<SwipeDirection, Double>?,
+        fold: Boolean,
+    ): List<Arc> {
         val out = ArrayList<Arc>()
         for (i in ring.indices step 2) {
             val straight = ring[i]
             val before = ring[(i + 7) % 8]
             val after = ring[i + 1]
             val c = i * 45.0
+            // an empty straight folded: the held diagonals on either side meet at its centre
+            val folded = fold && !holds(straight)
+            val half = if (folded) 0.0 else STRAIGHT_DEG / 2
             // a straight starts where the diagonal before it ends; an empty diagonal ends at its own centre
-            out += Arc(straight, norm(c - if (holds(before)) STRAIGHT_DEG / 2 else 45.0))
-            if (holds(after)) out += Arc(after, norm(c + STRAIGHT_DEG / 2))
+            val start = fit?.get(straight) ?: norm(c - if (holds(before)) half else 45.0)
+            if (!(folded && holds(before) && holds(after))) out += Arc(straight, start)
+            if (holds(after)) out += Arc(after, fit?.get(after) ?: norm(c + half))
         }
         return out
     }

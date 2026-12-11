@@ -57,6 +57,7 @@ import com.dessalines.thumbkey.db.DEFAULT_OUTLINE_STRENGTH
 import com.dessalines.thumbkey.db.DEFAULT_SMOOTHING_WINDOW
 import com.dessalines.thumbkey.utils.CharModel
 import com.dessalines.thumbkey.utils.GestureReader
+import com.dessalines.thumbkey.utils.Fitted
 import com.dessalines.thumbkey.utils.Slices
 import com.dessalines.thumbkey.utils.Tick
 import com.dessalines.thumbkey.utils.WordPick
@@ -265,13 +266,20 @@ fun KeyboardKey(
         return GestureReader.read(pts, readerConfig, minSwipeLength.toDouble())
     }
 
-    // the key's circle cut into directions (utils/Slices.kt); a ghost key makes every key eight-way
-    val arcs =
-        remember(key, ghostKey) {
-            Slices.arcs(if (ghostKey == null) key.swipeType else SwipeNWay.EIGHT_WAY) {
-                key.getSwipe(it) != null || ghostKey?.getSwipe(it) != null
-            }
-        }
+    // the key's circle cut into directions (utils/Slices.kt); a ghost key makes every key eight-way. the lines
+    // are his where tools/fit.py fitted them (Fitted, by the key's letter), and a flick past FOLD_DP takes the
+    // fold (an empty straight's half to the held diagonal beside it); a shorter one keeps the empty straight
+    // whole, so a drifting tap still types the tap letter
+    val arcsFar: List<Slices.Arc>
+    val arcsNear: List<Slices.Arc>
+    run {
+        val type = if (ghostKey == null) key.swipeType else SwipeNWay.EIGHT_WAY
+        val fit = (key.center.action as? KeyAction.CommitText)?.text?.lowercase()?.let { Fitted.starts[it] }
+        val holds = { d: SwipeDirection -> key.getSwipe(d) != null || ghostKey?.getSwipe(d) != null }
+        arcsFar = remember(key, ghostKey) { Slices.arcs(type, fit, fold = true, holds = holds) }
+        arcsNear = remember(key, ghostKey) { Slices.arcs(type, fit, fold = false, holds = holds) }
+    }
+    fun arcsFor(travelPx: Double) = if (travelPx >= Slices.FOLD_DP * density) arcsFar else arcsNear
 
     fun resolveSwipe(dir: SwipeDirection?): KeyAction = key.getSwipe(dir)?.action ?: ghostKey?.getSwipe(dir)?.action ?: key.center.action
 
@@ -374,7 +382,7 @@ fun KeyboardKey(
             }
         }
         if (tickFar <= minSwipeLength.toFloat() * minSwipeLength) return
-        tickSlice = Slices.read(arcs, Slices.angleOf(tickFarX, tickFarY))
+        tickSlice = Slices.read(arcsFor(kotlin.math.sqrt(tickFar.toDouble())), Slices.angleOf(tickFarX, tickFarY))
     }
 
 
@@ -992,7 +1000,7 @@ fun KeyboardKey(
                                                 angle = Slices.angleOf(reading.dx, reading.dy),
                                                 minSwipe = minSwipeLength.toDouble(),
                                                 density = density,
-                                                arcs = arcs,
+                                                arcs = arcsFor(reading.maxDisplacement),
                                                 resolve = ::resolveSwipe,
                                                 model = { CharModel.get(ctx) },
                                                 context = {

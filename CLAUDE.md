@@ -29,8 +29,23 @@ mostly defaults and a handful of settings; a user can still pick any upstream th
   flick untouched, a password field never asking).
 - **unequal slices** (`utils/Slices.kt`): an eight-way key is cut into 60° straights and 30° diagonals, and a
   diagonal holding nothing on that key gives half to each straight beside it (on his layout 15, `e`'s empty
-  up-left makes `w` run to 225°). an empty straight stays where it is and types the tap letter, as upstream.
-  four- and two-way keys keep upstream's equal cuts; `swipeType` decides, a ghost key makes a key eight-way.
+  up-left makes `w` run to 225°). **an empty straight folds too**, on a flick past `Slices.FOLD_DP` (16 dp): it
+  gives its half to a held diagonal beside it, so a 150 dp drag down on `i` is `x` and not `i`, and a `v` that
+  lands in `a`'s empty down is `v` (ten "lo[a]e"s in his log). under 16 dp the empty straight stays whole and
+  types the tap letter, so a drifting tap is still a tap. four- and two-way keys keep upstream's equal cuts;
+  `swipeType` decides, a ghost key makes a key eight-way.
+- **his own lines** (`utils/Fitted.kt`, written by `tools/fit.py`, read by the key through its letter): where his
+  flick log says a line between two held neighbours belongs, instead of 60/30. labels: a flick kept is what it
+  typed, one corrected (backspace within 2.5 s, the same key again) is what he went back for. the line is where
+  the fewest labelled flicks fall on the wrong side; under 20 flicks a side the edge keeps 60/30. the first fit
+  (4588 flicks): on `o` `g|d` from -30° to -25° (his g's land around -37°, his d's within 10°; the gap is -27
+  to -24), `u` 6° wider against `p`, `j` 4° against `b`; on `i` `?|x` 3° toward `?`; the rest keep 60/30.
+  **the median road is a dead end**: splitting the gap between two clouds' medians by their spreads drew `g|d`
+  at -19°, deep in his d's. **judge every refit by `fit.py replay`**, his own text around each flick the new cut
+  reads differently: the first fit changed 33, about 31 his own misses ("be[d]inning", "ma[d]enta"). a refit:
+  `python3 tools/fit.py pull` (the log off the phone, `ArcDumpTest` runs the real `GestureReader` over it at
+  his numbers), then `fit.py`, then `replay`. `Fitted` is keyed by letter, so another layout's `o` would take
+  15's lines; he only types on 15.
   only the plain-flick branch and the tick read these; drag-return and circular drag still use upstream's
   `swipeDirection`. on 15 `o`, `e`, `a`, `i` and `n` are eight-way: `-` right of `a` and `?` left of `i` (with `!` right of `n`, their MessagEase spots) leave `v` and `x` 30° diagonals, and `n` carries `+` left and `/` down-left (classic MessagEase's spots), so `l` straight down no longer gets the empty diagonal's half.
 - **the word is off** (`WordPick.ON = false`), his call: "turn it off and let the angle decide, I'm sick of this
