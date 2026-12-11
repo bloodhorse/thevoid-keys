@@ -55,7 +55,9 @@ mostly defaults and a handful of settings; a user can still pick any upstream th
   set, nothing to fit them to. every decision lands in the flick log; tune them from `flicks.py`'s "the word".
 - **a tick per slice** (`sliceTickStep` in `KeyboardKey.kt`): on a key without a slide, once the furthest
   point of the raw path is past `min_swipe_length`, each move of it into a different slice that holds
-  something gives `Tick.play`, when vibrate on tap is on. no tick
+  something gives a faint tick (`Tick.play(faint = true)`: a 10 ms one-shot at amplitude 70, `FAINT_MS`/`FAINT_AMP`),
+  when vibrate on tap is on. faint because the prebaked TICK runs as long as the press's CLICK on his motor, and a
+  diagonal crosses the straight beside it right after the press: every diagonal felt like a double press. no tick
   for the first slice it arms in, none for an empty one. it reads the raw path, the reader the smoothed one,
   and the word can still override the slice he felt inside a band. logcat `slice tick:`.
 - **hold for a digit**: holding a letter still types the digit in its slot on the number panel

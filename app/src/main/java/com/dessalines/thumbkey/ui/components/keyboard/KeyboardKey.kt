@@ -375,7 +375,7 @@ fun KeyboardKey(
         val was = tickSlice
         tickSlice = dir
         if (was == null || was == dir || resolveSwipe(dir) == resolveSwipe(null)) return
-        if (vibrateOnTap) Tick.play(ctx)
+        if (vibrateOnTap) Tick.play(ctx, faint = true)
         Log.d(TAG, "slice tick: $was -> $dir, haptic $vibrateOnTap")
     }
 
