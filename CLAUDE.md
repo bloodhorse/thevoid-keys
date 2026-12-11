@@ -53,17 +53,13 @@ mostly defaults and a handful of settings; a user can still pick any upstream th
   tools/charlm.py` rebuilds it (downloads the list to `~/.cache` once); the format is in its docstring.
   the bands are the brief's starting points: his log was 24 lines under the old 60 px line when they were
   set, nothing to fit them to. every decision lands in the flick log; tune them from `flicks.py`'s "the word".
-- **a tick per slice** (`sliceTickStep` in `KeyboardKey.kt`): on a key without a slide, once the furthest
-  point of the raw path is past `min_swipe_length`, the prebaked TICK (`Tick.play`, when vibrate on tap is on)
-  for each slice that holds something and that the point **settles** in: stays in it `TICK_DWELL` (40 ms) or the
-  thumb lifts in it. a slice only passed through never ticks (a wobble into `p` and back to `u` is the click
-  alone), and no tick lands within `TICK_GAP` (130 ms) of the press, where it would cut the press's click. none
-  for the straight it arms in, none for an empty slice; a diagonal ticks even as the first, so every diagonal
-  letter is one click then one tick, and a straight is the click alone. it reads the raw path, the reader the
-  smoothed one, and the word can still override the slice he felt inside a band. logcat `slice tick: … after Nms`.
-  **the dead ends**: a tick on every slice change, at once, came 40-70 ms after the press on most diagonals (they
-  pass the straight beside it first) and cut the click: he felt a double press. a faint one-shot (10 ms at
-  amplitude 70) is below his motor's floor: it cut the click and was felt as nothing.
+- **one buzz a letter, when it lands** (`landed` in `KeyboardKey.kt`): nothing on the touch; the tap and the flick
+  each buzz as they commit, the CLICK (`KEYBOARD_TAP`) for a tap or a straight, the prebaked TICK (`Tick.play`) for a
+  diagonal, when vibrate on tap is on. a long press keeps its own buzz when it fires. **the dead ends, all from a
+  click on the press**: the press can't know the direction, so any extra for a diagonal made two. a tick at every
+  slice change came 40-70 ms after the click on most diagonals (they pass the straight beside it first) and cut it,
+  a stutter; a faint one-shot (10 ms at amplitude 70) was below his motor's floor and cut the click to nothing; a tick
+  held 130 ms clear of the click was two pronounced bumps. the slice tracking (`sliceStep`) stays, for the neon's pick.
 - **hold for a digit**: holding a letter still types the digit in its slot on the number panel
   (`numericKey`, the same `[i][j]` of `modes.numeric`); a key's own `longPress` wins. the timeout is a setting
   (Behavior → "Hold for a digit", 300–1500 ms, default 700, his 490, kept by grant.sh), fed to `combinedClickable` through a
@@ -141,11 +137,13 @@ mostly defaults and a handful of settings; a user can still pick any upstream th
   `drawBehind` placed before the key's `.clip`, so the halo spills past the key; the theme's tile and border are
   skipped while it's on. controllers (`backgroundColor` SURFACE_VARIANT, except the space bar) take `mod`, the
   violet; text is `ink` with PRIMARY at full, SECONDARY at `flick`%, MUTED at `sym`%. **the strike**: a touch
-  lights the key, the sides to the top, the halo to `flare`, the line near white, and dies out over `after` ms once
+  lights the key, the sides to the top, the halo to `flare` and widened to `bloom` lines (its blur grows with
+  it), the key's inside washed to `wash`% of the frame's colour from the bottom up, the line near white (bloom 4 and
+  wash 14 because the bare brightening was too small to say "pressed"), and dies out over `after` ms once
   the finger lifts (`LinearOutSlowInEasing`; 0 cuts it dead). it follows the raw finger (an Initial-pass watcher
   on the key), not Compose's press, which a 50 ms tap can finish before it ever shows; the level is an
   `Animatable` read only inside `drawBehind`, so a strike repaints without recomposing. **the pick**: while a
-  flick drags, the letter in the slice it's in (`tickSlice`, the slice tick's own reading) goes to full ink with
+  flick drags, the letter in the slice it's in (`tickSlice`, `sliceStep`'s reading) goes to full ink with
   a glow (`pick=1`). all of it is one text column, `neon` (db v32, `MIGRATION_31_32`), as
   `on=1 radius=3.5 reach=85 … frame=52b7e8 ink=4dc0eb mod=8c88ba` (`DEFAULT_NEON`, bekh's numbers off the sheet),
   decoded once in `ComposeKeyboardView` into `LocalNeon`; `LocalNeonMod` tells a key's text it sits on a controller.

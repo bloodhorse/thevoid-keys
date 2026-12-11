@@ -1,7 +1,7 @@
 #!/bin/sh
 # the neon board from the mac, live on his phone (NeonReceiver.kt). prints the neon as it stands after.
 #   sh tools/neon.sh                      what it is now
-#   sh tools/neon.sh reach=70 glow=.6     change knobs (radius reach solid line hot glow spread blur fill flick sym,
+#   sh tools/neon.sh reach=70 glow=.6     change knobs (radius reach solid line hot glow spread blur fill flick sym after flare bloom wash,
 #                                         frame ink mod as rrggbb, on=0/1)
 #   sh tools/neon.sh houseviolet          a palette: mimix house whiteink houseviolet
 #   sh tools/neon.sh reset                back to DEFAULT_NEON (AppDb.kt)

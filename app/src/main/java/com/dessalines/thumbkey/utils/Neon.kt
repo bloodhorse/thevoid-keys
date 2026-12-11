@@ -30,6 +30,8 @@ data class Neon(
     val sym: Float = 65f, // % alpha of the symbols
     val after: Float = 200f, // ms the strike takes to die out after the finger lifts; 0 cuts it dead
     val flare: Float = 1f, // the halo's alpha at the strike
+    val bloom: Float = 4f, // the halo's width at the strike, in lines (and its blur grows with it): bekh found the strike too small to say "pressed"
+    val wash: Float = 14f, // % of the frame's colour lit inside the key at the strike, from the bottom up like the tube
     val pick: Boolean = true, // the flick letter the thumb is in lights up while it drags
     val frame: Long = 0xFF52B7E8,
     val ink: Long = 0xFF4DC0EB,
@@ -55,6 +57,8 @@ data class Neon(
             "sym" to num(sym),
             "after" to num(after),
             "flare" to num(flare),
+            "bloom" to num(bloom),
+            "wash" to num(wash),
             "pick" to (if (pick) "1" else "0"),
             "frame" to hex(frame),
             "ink" to hex(ink),
@@ -94,6 +98,8 @@ data class Neon(
             "sym" -> f?.let { copy(sym = it) }
             "after" -> f?.let { copy(after = it) }
             "flare" -> f?.let { copy(flare = it) }
+            "bloom" -> f?.let { copy(bloom = it) }
+            "wash" -> f?.let { copy(wash = it) }
             "pick" -> copy(pick = v == "1" || v == "true" || v == "on")
             "frame" -> parseHex(v)?.let { copy(frame = it) }
             "ink" -> parseHex(v)?.let { copy(ink = it) }
@@ -133,7 +139,8 @@ val LocalNeonMod = compositionLocalOf { false }
 
 // the U, drawn behind a key's padded box and not clipped by it, so the halo can spill past the edge.
 // `strike` is the touch, 1 while the finger is down and dying to 0 after it lifts: the sides climb all the
-// way, the halo comes up to `flare` and the line runs near white, like a tube struck.
+// way, the halo comes up to `flare` and widens to `bloom`, the key's inside washes up to `wash`, and the line runs near
+// white, like a tube struck.
 fun DrawScope.drawNeonFrame(
     n: Neon,
     color: Color,
@@ -174,14 +181,23 @@ fun DrawScope.drawNeonFrame(
         return LinearGradient(0f, 0f, 0f, h, intArrayOf(clear, clear, c, c), floatArrayOf(0f, top, full, 1f), Shader.TileMode.CLAMP)
     }
 
+    val spread = n.spread + (maxOf(n.bloom, n.spread) - n.spread) * s
     drawIntoCanvas { canvas ->
         val nc = canvas.nativeCanvas
-        if (glow > 0f && n.spread > 0f) {
-            val sigma = n.blur * density / 2f
+        if (n.wash > 0f && s > 0f) {
+            val inside =
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.FILL
+                    shader = fade(color.copy(alpha = (n.wash / 100f * s).coerceIn(0f, 1f)).toArgb(), 0f)
+                }
+            nc.drawRoundRect(0f, 0f, w, h, r, r, inside)
+        }
+        if (glow > 0f && spread > 0f) {
+            val sigma = n.blur * (1f + spread) / (1f + maxOf(n.spread, 0.01f)) * density / 2f
             val halo =
                 Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     style = Paint.Style.STROKE
-                    strokeWidth = lineW * (1f + n.spread)
+                    strokeWidth = lineW * (1f + spread)
                     shader = fade(color.copy(alpha = glow.coerceIn(0f, 1f)).toArgb(), 0.06f)
                     if (sigma > 0.5f) maskFilter = BlurMaskFilter((sigma - 0.5f) / 0.57735f, BlurMaskFilter.Blur.NORMAL)
                 }

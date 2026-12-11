@@ -44,6 +44,8 @@ private val KNOBS =
         Knob("sym", "Symbols %", 0f..100f, 19) { it.sym },
         Knob("after", "Afterglow ms", 0f..600f, 23) { it.after },
         Knob("flare", "Strike glow", 0f..1f, 19) { it.flare },
+        Knob("bloom", "Strike glow width", 0f..10f, 19) { it.bloom },
+        Knob("wash", "Strike fill %", 0f..40f, 39) { it.wash },
     )
 
 private val PALETTE_NAMES =

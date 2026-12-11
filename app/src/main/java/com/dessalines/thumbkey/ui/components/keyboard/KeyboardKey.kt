@@ -2,7 +2,6 @@ package com.dessalines.thumbkey.ui.components.keyboard
 import android.content.Context
 import android.media.AudioManager
 import android.os.Build
-import android.os.SystemClock
 import android.util.Log
 import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
@@ -109,7 +108,6 @@ import com.dessalines.thumbkey.utils.startSelection
 import com.dessalines.thumbkey.utils.swipeDirection
 import com.dessalines.thumbkey.utils.toPx
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -123,8 +121,6 @@ import kotlin.time.TimeSource
 // magic number found from trial and error
 private const val DRAG_RETURN_THRESHOLD_FACTOR = 0.71f
 private val DIAGONALS = setOf(SwipeDirection.TOP_LEFT, SwipeDirection.TOP_RIGHT, SwipeDirection.BOTTOM_LEFT, SwipeDirection.BOTTOM_RIGHT)
-private const val TICK_DWELL = 40L // ms the furthest point stays in a slice before it ticks
-private const val TICK_GAP = 130L // ms after the press before any slice tick: the click runs ~133 ms on his motor
 private const val SLIDE_STEP_DP = 13f // wurstfinger's 14 pt per character, the same 2.2 mm on his phone
 private const val SLIDE_GAIN_SLOW = 0.75f // a crawl: ~17 dp per character
 private const val SLIDE_GAIN_FAST = 2.2f // a fling: ~6 dp per character
@@ -356,38 +352,14 @@ fun KeyboardKey(
     val view = LocalView.current
     val audioManager = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
 
-    // a tick each time the furthest point of a flick, past the line, settles in another slice that holds something
-    // (none for an empty one, none for the straight it arms in; a diagonal ticks even as the first, so every diagonal
-    // letter is felt: the click says pressed, the tick says off the straight). settles: it stays there TICK_DWELL ms, or the thumb lifts
-    // in it, so a slice only passed through never ticks, and a tick never lands within TICK_GAP of the press, where it
-    // would cut the press's click: a diagonal passes the straight beside it right after the press, and a tick there
-    // read as a double press (a faint one cut the click and was felt as nothing)
+    // the slice the furthest point of a flick is in, past the line: the neon's pick lights that letter while it drags
     var tickScanned by remember { mutableIntStateOf(0) }
     var tickFar by remember { mutableFloatStateOf(0f) }
     var tickFarX by remember { mutableFloatStateOf(0f) }
     var tickFarY by remember { mutableFloatStateOf(0f) }
     var tickSlice by remember { mutableStateOf<SwipeDirection?>(null) }
-    var tickPending by remember { mutableStateOf<SwipeDirection?>(null) }
-    var tickArmed by remember { mutableStateOf(false) }
-    var tickJob by remember { mutableStateOf<Job?>(null) }
-    val pressAt = remember { longArrayOf(0L) }
 
-    fun sliceTickAt(dwell: Long) {
-        tickJob?.cancel()
-        val wait = maxOf(dwell, pressAt[0] + TICK_GAP - SystemClock.uptimeMillis(), 0L)
-        tickJob =
-            scope.launch {
-                delay(wait)
-                val d = tickPending ?: return@launch
-                val was = tickSlice
-                tickPending = null
-                tickSlice = d
-                if (vibrateOnTap) Tick.play(ctx)
-                Log.d(TAG, "slice tick: $was -> $d after ${wait}ms, haptic $vibrateOnTap")
-            }
-    }
-
-    fun sliceTickStep() {
+    fun sliceStep() {
         val pts = trail.points
         while (tickScanned < pts.size) {
             val p = pts[tickScanned++]
@@ -399,36 +371,22 @@ fun KeyboardKey(
             }
         }
         if (tickFar <= minSwipeLength.toFloat() * minSwipeLength) return
-        val dir = Slices.read(arcs, Slices.angleOf(tickFarX, tickFarY))
-        val empty = resolveSwipe(dir) == resolveSwipe(null)
-        if (!tickArmed) {
-            tickArmed = true
-            if (dir in DIAGONALS && !empty) {
-                tickPending = dir
-                sliceTickAt(TICK_DWELL)
-            } else {
-                tickSlice = dir
-            }
-            return
-        }
-        if (dir == tickSlice || empty) {
-            tickJob?.cancel()
-            tickPending = null
-            return
-        }
-        if (dir == tickPending) return
-        tickPending = dir
-        sliceTickAt(TICK_DWELL)
+        tickSlice = Slices.read(arcs, Slices.angleOf(tickFarX, tickFarY))
+    }
+
+    // one buzz a letter, when it lands, not on the touch: a flick's direction isn't known at the press, so a click
+    // there plus anything for a diagonal was always two (a tick right after it stuttered, a faint one cut it to
+    // nothing, a later one was two bumps). a tap or a straight is the click, a diagonal the tick
+    fun landed(action: KeyAction) {
+        if (!vibrateOnTap) return
+        val diagonal =
+            action != key.center.action &&
+                DIAGONALS.any { d -> (key.getSwipe(d)?.action ?: ghostKey?.getSwipe(d)?.action) == action }
+        if (diagonal) Tick.play(ctx) else view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
     }
 
     LaunchedEffect(key1 = isPressed) {
         if (isPressed) {
-            pressAt[0] = SystemClock.uptimeMillis()
-            if (vibrateOnTap) {
-                // This is a workaround for only having LongPress
-                // https://stackoverflow.com/questions/68333741/how-to-perform-a-haptic-feedback-in-jetpack-compose
-                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-            }
             if (soundOnTap) {
                 audioManager.playSoundEffect(AudioManager.FX_KEY_CLICK, .1f)
             }
@@ -744,6 +702,7 @@ fun KeyboardKey(
                         onSketchAction = onSketchAction,
                     )
                     logTouch(action, "tap")
+                    landed(action)
                     doneKeyAction(scope, action, isDragged, releasedKey, animationHelperSpeed)
                 },
                 onLongClick = {
@@ -793,9 +752,6 @@ fun KeyboardKey(
                         tickScanned = 0
                         tickFar = 0f
                         tickSlice = null
-                        tickPending = null
-                        tickArmed = false
-                        tickJob?.cancel()
                         if (key.slideType == SlideType.MOVE_CURSOR) {
                             cursorAtDown = startSelection(ime).start
                         }
@@ -812,7 +768,7 @@ fun KeyboardKey(
                         val offset = Offset(offsetX, offsetY)
                         positions += offset
                         if (offset.getDistanceSquared() > maxOffset.getDistanceSquared()) maxOffset = offset
-                        if (key.slideType == SlideType.NONE) sliceTickStep()
+                        if (key.slideType == SlideType.NONE) sliceStep()
 
                         // wurstfinger's slide: it latches once the drag is past the touch slop and mostly sideways
                         // (an up or down flick on space stays a flick), then moves one character per SLIDE_STEP_DP
@@ -913,7 +869,6 @@ fun KeyboardKey(
                         }
                     },
                     onDragEnd = {
-                        if (tickPending != null) sliceTickAt(0L)
                         if (deleteRepeating) {
                             deleteRepeating = false
                             return@detectDragGestures
@@ -1083,6 +1038,7 @@ fun KeyboardKey(
                                 onSketchAction = onSketchAction,
                             )
                             logTouch(action, "drag", lastPick[0])
+                            landed(action)
                             doneKeyAction(
                                 scope,
                                 action,
