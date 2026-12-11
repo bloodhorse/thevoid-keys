@@ -33,7 +33,12 @@ mostly defaults and a handful of settings; a user can still pick any upstream th
   four- and two-way keys keep upstream's equal cuts; `swipeType` decides, a ghost key makes a key eight-way.
   only the plain-flick branch and the tick read these; drag-return and circular drag still use upstream's
   `swipeDirection`. on 15 `o`, `e`, `a`, `i` and `n` are eight-way: `-` right of `a` and `?` left of `i` (with `!` right of `n`, their MessagEase spots) leave `v` and `x` 30° diagonals, and `n` carries `+` left and `/` down-left (classic MessagEase's spots), so `l` straight down no longer gets the empty diagonal's half.
-- **the word decides the borderline flicks** (`utils/WordPick.kt`, `utils/CharModel.kt`): two lines a flick
+- **the word is off** (`WordPick.ON = false`), his call: "turn it off and let the angle decide, I'm sick of this
+  shit." it made the same motion type different letters by context, so his thumb couldn't learn an edge, and a rare
+  letter lost every borderline (his `x` on `i`: geometry x, the word i, four flicks running). with it off the
+  keyboard passes no context, the password field's road, and geometry alone types. the code, the model and the
+  tests stay; what it did, for the day anyone thinks of it again:
+- **the word decided the borderline flicks** (`utils/WordPick.kt`, `utils/CharModel.kt`): two lines a flick
   can land near, the edge between two slices (`ANGLE_BAND_DEG` 10 either side) and `min_swipe_length` between
   a flick and the tap (`TRAVEL_BAND_DP` 8 either side). inside a band geometry's weight for its own side runs
   from 0.5 on the line to 1 at the rim, the other side gets the rest, and each side's weight times

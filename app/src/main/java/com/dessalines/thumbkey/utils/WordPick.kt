@@ -12,6 +12,12 @@ import kotlin.math.pow
 // action is never pushed toward or away from. the angle is settled first, then flick against tap,
 // each as a pair, so a word that has no opinion never moves anything.
 object WordPick {
+    // off, his call (the 12th of december, "I'm sick of this shit"): the angle alone decides. the same motion
+    // typed different letters by what came before, so his thumb could never learn an edge, and a rare letter
+    // lost every borderline: his `x` on `i`, geometry saying x, the word saying i, four times running. the
+    // keyboard passes no context while this is false, which is the password field's road, geometry alone
+    const val ON = false
+
     const val ANGLE_BAND_DEG = 10.0
     const val TRAVEL_BAND_DP = 8.0
 

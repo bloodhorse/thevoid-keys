@@ -996,7 +996,7 @@ fun KeyboardKey(
                                                 resolve = ::resolveSwipe,
                                                 model = { CharModel.get(ctx) },
                                                 context = {
-                                                    if (passwordNow()) {
+                                                    if (!WordPick.ON || passwordNow()) {
                                                         null
                                                     } else {
                                                         ime.currentInputConnection
