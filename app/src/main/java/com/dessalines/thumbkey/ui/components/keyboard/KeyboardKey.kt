@@ -120,7 +120,6 @@ import kotlin.time.TimeSource
 
 // magic number found from trial and error
 private const val DRAG_RETURN_THRESHOLD_FACTOR = 0.71f
-private val DIAGONALS = setOf(SwipeDirection.TOP_LEFT, SwipeDirection.TOP_RIGHT, SwipeDirection.BOTTOM_LEFT, SwipeDirection.BOTTOM_RIGHT)
 private const val SLIDE_STEP_DP = 13f // wurstfinger's 14 pt per character, the same 2.2 mm on his phone
 private const val SLIDE_GAIN_SLOW = 0.75f // a crawl: ~17 dp per character
 private const val SLIDE_GAIN_FAST = 2.2f // a fling: ~6 dp per character
@@ -289,12 +288,16 @@ fun KeyboardKey(
     var deleteTicks by remember { mutableIntStateOf(0) }
     var deleteRepeating by remember { mutableStateOf(false) }
 
-    // holding a letter types the digit in its slot on the number panel
+    // holding a letter types the digit in its slot on the number panel; holding space types 0 (his ask)
     val holdAction =
         if (repeatsDelete) null else key.longPress ?: run {
             val c = key.center.action
             val n = numericKey?.center?.action
-            if (c is KeyAction.CommitText && c.text.length == 1 && c.text[0].isLetter() && n is KeyAction.CommitText) n else null
+            when {
+                c is KeyAction.CommitText && c.text == " " -> KeyAction.CommitText("0")
+                c is KeyAction.CommitText && c.text.length == 1 && c.text[0].isLetter() && n is KeyAction.CommitText -> n
+                else -> null
+            }
         }
 
     fun logTouch(
@@ -374,16 +377,6 @@ fun KeyboardKey(
         tickSlice = Slices.read(arcs, Slices.angleOf(tickFarX, tickFarY))
     }
 
-    // one buzz a letter, when it lands, not on the touch: a flick's direction isn't known at the press, so a click
-    // there plus anything for a diagonal was always two (a tick right after it stuttered, a faint one cut it to
-    // nothing, a later one was two bumps). a tap or a straight is the click, a diagonal the tick
-    fun landed(action: KeyAction) {
-        if (!vibrateOnTap) return
-        val diagonal =
-            action != key.center.action &&
-                DIAGONALS.any { d -> (key.getSwipe(d)?.action ?: ghostKey?.getSwipe(d)?.action) == action }
-        if (diagonal) Tick.play(ctx) else view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-    }
 
     LaunchedEffect(key1 = isPressed) {
         if (isPressed) {
@@ -628,6 +621,17 @@ fun KeyboardKey(
             .height(keyHeight.dp)
             .width(keyWidth.dp * key.widthMultiplier)
             .padding(keyPadding.dp)
+            // one buzz a press, the click the moment the thumb lands (his call, the 12th: a buzz when the letter
+            // landed read as lag), and nothing when it commits. never anything more for a diagonal: the press can't
+            // know the direction, and every click-plus-something-for-the-diagonal was two (a tick right after
+            // stuttered, a faint one cut the click to nothing, one held 130 ms clear was two bumps). a hold's digit
+            // keeps its own buzz when it fires
+            .pointerInput(vibrateOnTap) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    if (vibrateOnTap) view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                }
+            }
             .then(
                 if (neon.on) {
                     Modifier
@@ -702,7 +706,6 @@ fun KeyboardKey(
                         onSketchAction = onSketchAction,
                     )
                     logTouch(action, "tap")
-                    landed(action)
                     doneKeyAction(scope, action, isDragged, releasedKey, animationHelperSpeed)
                 },
                 onLongClick = {
@@ -1038,7 +1041,6 @@ fun KeyboardKey(
                                 onSketchAction = onSketchAction,
                             )
                             logTouch(action, "drag", lastPick[0])
-                            landed(action)
                             doneKeyAction(
                                 scope,
                                 action,

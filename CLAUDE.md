@@ -53,13 +53,17 @@ mostly defaults and a handful of settings; a user can still pick any upstream th
   tools/charlm.py` rebuilds it (downloads the list to `~/.cache` once); the format is in its docstring.
   the bands are the brief's starting points: his log was 24 lines under the old 60 px line when they were
   set, nothing to fit them to. every decision lands in the flick log; tune them from `flicks.py`'s "the word".
-- **one buzz a letter, when it lands** (`landed` in `KeyboardKey.kt`): nothing on the touch; the tap and the flick
-  each buzz as they commit, the CLICK (`KEYBOARD_TAP`) for a tap or a straight, the prebaked TICK (`Tick.play`) for a
-  diagonal, when vibrate on tap is on. a long press keeps its own buzz when it fires. **the dead ends, all from a
-  click on the press**: the press can't know the direction, so any extra for a diagonal made two. a tick at every
-  slice change came 40-70 ms after the click on most diagonals (they pass the straight beside it first) and cut it,
-  a stutter; a faint one-shot (10 ms at amplitude 70) was below his motor's floor and cut the click to nothing; a tick
-  held 130 ms clear of the click was two pronounced bumps. the slice tracking (`sliceStep`) stays, for the neon's pick.
+- **one buzz a press, on the touch** (the raw finger-down's `pointerInput` in `KeyboardKey.kt`): the CLICK
+  (`KEYBOARD_TAP`) the moment the thumb lands, on every key, when vibrate on tap is on, and nothing when the letter
+  commits, a diagonal included. a long press keeps its own buzz when it fires. **the buzz on commit is a dead end**:
+  it read as lag ("feels like sluggishness"). **so is anything for a diagonal on top of the press's click**: the
+  press can't know the direction, so any extra made two. a tick at every slice change came 40-70 ms after the click
+  on most diagonals (they pass the straight beside it first) and cut it, a stutter; a faint one-shot (10 ms at
+  amplitude 70) was below his motor's floor and cut the click to nothing; a tick held 130 ms clear of the click was
+  two pronounced bumps. a diagonal is told by the neon's pick, not the motor. the slice tracking (`sliceStep`) stays,
+  for the neon.
+- **hold space for `0`** (`holdAction`), his ask: the same hold, timeout and buzz as a letter's digit. a slide or a
+  circle on space moves first and cancels the hold.
 - **hold for a digit**: holding a letter still types the digit in its slot on the number panel
   (`numericKey`, the same `[i][j]` of `modes.numeric`); a key's own `longPress` wins. the timeout is a setting
   (Behavior → "Hold for a digit", 300–1500 ms, default 700, his 490, kept by grant.sh), fed to `combinedClickable` through a
