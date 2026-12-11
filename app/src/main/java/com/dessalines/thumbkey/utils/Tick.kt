@@ -11,15 +11,9 @@ import android.os.VibratorManager
 // cursor stepping). View.performHapticFeedback with TEXT_HANDLE_MOVE or SEGMENT_FREQUENT_TICK never reaches the
 // motor on his Nothing Phone (1): dumpsys vibrator_manager only ever shows KEYBOARD_TAP from the keyboard. a
 // prebaked TICK straight to the vibrator does play, the way thevoid's own ticks do. touch usage, so android's
-// touch-haptics switch still rules it.
-// the faint one is for a slice crossed: on his motor the prebaked TICK runs as long as the press's CLICK (~134 ms in
-// dumpsys), and a diagonal crosses the straight beside it right after the press, so every diagonal read as a double
-// press. a few ms at low amplitude is a whisper beside the click (his motor has amplitude control); without amplitude
-// control it falls back to the TICK
+// touch-haptics switch still rules it. a faint one (10 ms at amplitude 70) was tried for the slice tick and is below
+// his motor's floor: it cut the press's click short and was felt as nothing
 object Tick {
-    const val FAINT_MS = 10L
-    const val FAINT_AMP = 70
-
     private var vibrator: Vibrator? = null
     private val effect by lazy {
         if (Build.VERSION.SDK_INT >= 29) {
@@ -29,12 +23,7 @@ object Tick {
         }
     }
 
-    private val whisper by lazy { VibrationEffect.createOneShot(FAINT_MS, FAINT_AMP) }
-
-    fun play(
-        c: Context,
-        faint: Boolean = false,
-    ) {
+    fun play(c: Context) {
         val v =
             vibrator ?: (
                 if (Build.VERSION.SDK_INT >= 31) {
@@ -45,7 +34,6 @@ object Tick {
                 }
             )?.also { vibrator = it } ?: return
         if (!v.hasVibrator()) return
-        val effect = if (faint && v.hasAmplitudeControl()) whisper else effect
         if (Build.VERSION.SDK_INT >= 33) {
             v.vibrate(effect, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_TOUCH))
         } else {

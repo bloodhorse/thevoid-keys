@@ -54,12 +54,16 @@ mostly defaults and a handful of settings; a user can still pick any upstream th
   the bands are the brief's starting points: his log was 24 lines under the old 60 px line when they were
   set, nothing to fit them to. every decision lands in the flick log; tune them from `flicks.py`'s "the word".
 - **a tick per slice** (`sliceTickStep` in `KeyboardKey.kt`): on a key without a slide, once the furthest
-  point of the raw path is past `min_swipe_length`, each move of it into a different slice that holds
-  something gives a faint tick (`Tick.play(faint = true)`: a 10 ms one-shot at amplitude 70, `FAINT_MS`/`FAINT_AMP`),
-  when vibrate on tap is on. faint because the prebaked TICK runs as long as the press's CLICK on his motor, and a
-  diagonal crosses the straight beside it right after the press: every diagonal felt like a double press. no tick
-  for the first slice it arms in, none for an empty one. it reads the raw path, the reader the smoothed one,
-  and the word can still override the slice he felt inside a band. logcat `slice tick:`.
+  point of the raw path is past `min_swipe_length`, the prebaked TICK (`Tick.play`, when vibrate on tap is on)
+  for each slice that holds something and that the point **settles** in: stays in it `TICK_DWELL` (40 ms) or the
+  thumb lifts in it. a slice only passed through never ticks (a wobble into `p` and back to `u` is the click
+  alone), and no tick lands within `TICK_GAP` (130 ms) of the press, where it would cut the press's click. none
+  for the straight it arms in, none for an empty slice; a diagonal ticks even as the first, so every diagonal
+  letter is one click then one tick, and a straight is the click alone. it reads the raw path, the reader the
+  smoothed one, and the word can still override the slice he felt inside a band. logcat `slice tick: … after Nms`.
+  **the dead ends**: a tick on every slice change, at once, came 40-70 ms after the press on most diagonals (they
+  pass the straight beside it first) and cut the click: he felt a double press. a faint one-shot (10 ms at
+  amplitude 70) is below his motor's floor: it cut the click and was felt as nothing.
 - **hold for a digit**: holding a letter still types the digit in its slot on the number panel
   (`numericKey`, the same `[i][j]` of `modes.numeric`); a key's own `longPress` wins. the timeout is a setting
   (Behavior → "Hold for a digit", 300–1500 ms, default 700, his 490, kept by grant.sh), fed to `combinedClickable` through a
